@@ -1,0 +1,20 @@
+name: Question
+description: Ask how something works or how to do something.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: Please search existing issues and read the [README](https://github.com/gautam-kirtania/abhiyanta#readme) first.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you tried?
+      description: Commands you ran, documentation you read, and what happened.
+    validations:
+      required: true

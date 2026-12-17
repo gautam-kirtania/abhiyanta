@@ -1,0 +1,89 @@
+name: Bug report
+description: Something doesn't work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please **search existing issues first**.
+
+        **Security problems must not be reported here.** Use the private
+        [vulnerability report](https://github.com/gautam-kirtania/abhiyanta/security/advisories/new) instead.
+
+        Issues are public. Remove passwords, API keys, tokens and other private data before posting.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: A clear description of the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The exact steps, commands or clicks, in order.
+      placeholder: |
+        1. Run `docker compose -f deploy/compose.yaml up --build`
+        2. Open http://localhost:8080
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error messages and logs
+      description: Paste full error messages and relevant log lines. They are formatted as code automatically.
+      render: text
+  - type: dropdown
+    id: install
+    attributes:
+      label: How are you running Abhiyanta?
+      options:
+        - Docker Compose
+        - From source (make dev-api / make dev-web)
+        - Other (explain below)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit or version
+      description: Run `git rev-parse --short HEAD`, or say which release.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, Docker version, browser, and anything else relevant.
+      placeholder: macOS 15, Docker 29.1, Chrome 142
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often does it happen?
+      options:
+        - Every time
+        - Sometimes
+        - Only once so far
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and this hasn't been reported.
+          required: true
+        - label: I checked that this still happens on the latest `main`.
+          required: true
+        - label: I removed passwords, keys and other private data from this report.
+          required: true

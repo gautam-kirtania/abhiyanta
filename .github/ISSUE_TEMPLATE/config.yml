@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/gautam-kirtania/abhiyanta/security/advisories/new
+    about: Please report security problems privately here, never in a public issue.
+  - name: Contributing guide
+    url: https://github.com/gautam-kirtania/abhiyanta/blob/main/CONTRIBUTING.md
+    about: How to report bugs, suggest features and send pull requests.

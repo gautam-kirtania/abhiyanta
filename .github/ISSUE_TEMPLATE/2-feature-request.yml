@@ -1,0 +1,64 @@
+name: Feature request
+description: Suggest a new feature or an improvement.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. Please **search existing issues first**, and read the
+        [architecture overview](https://github.com/gautam-kirtania/abhiyanta/blob/main/docs/architecture.md).
+
+        Describe the problem before the solution. Large changes are discussed before anyone writes code.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Who runs into it, and when? What can't they do today?
+      placeholder: When I come back after a few hours, I can't tell which sessions are waiting for me without opening each one.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: How you imagine it working. Sketches or examples are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+      description: Other ways to solve the problem, including workarounds you use now.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Web app
+        - API
+        - Sessions and agents
+        - Sandboxes
+        - Organizations, users and permissions
+        - Deployment
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: Would you like to work on this?
+      options:
+        - Yes, I'd like to send a pull request
+        - Maybe, with some guidance
+        - No
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and this hasn't been suggested.
+          required: true
