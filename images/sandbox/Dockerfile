@@ -1,5 +1,5 @@
 # Base image for session sandboxes. The runner is not installed in it yet.
-FROM node:24-bookworm-slim
+FROM node:26-bookworm-slim
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates git ripgrep \
