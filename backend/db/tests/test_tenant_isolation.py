@@ -19,7 +19,7 @@ from abhiyanta_db import (
 from abhiyanta_db.testing import ScratchDatabase
 from abhiyanta_protocol import EventType, SessionState
 from sqlalchemy import delete, func, select, text, update
-from sqlalchemy.exc import IntegrityError, ProgrammingError
+from sqlalchemy.exc import DBAPIError, IntegrityError, ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 Sessions = async_sessionmaker[AsyncSession]
@@ -188,3 +188,60 @@ async def test_the_application_role_cannot_bypass_row_level_security(
         assert not await bypasses_rls(engine)
     finally:
         await engine.dispose()
+
+
+async def test_cannot_move_a_row_into_another_organization(sessions: Sessions) -> None:
+    mine, theirs = await make_tenant(sessions), await make_tenant(sessions)
+
+    with pytest.raises(ProgrammingError, match="row-level security"):
+        async with tenant_transaction(sessions, mine.org_id) as tx:
+            await tx.execute(update(Project).values(org_id=theirs.org_id))
+
+
+async def test_changes_aimed_at_another_organization_touch_nothing(sessions: Sessions) -> None:
+    mine, theirs = await make_tenant(sessions), await make_tenant(sessions)
+
+    async with tenant_transaction(sessions, mine.org_id) as tx:
+        renamed = await tx.execute(
+            update(Project).where(Project.id == theirs.project_id).values(name="hijacked")
+        )
+        removed = await tx.execute(delete(AgentSession).where(AgentSession.id == theirs.session_id))
+        assert (renamed.rowcount, removed.rowcount) == (0, 0)  # type: ignore[attr-defined]
+
+    async with tenant_transaction(sessions, theirs.org_id) as tx:
+        assert (await tx.get_one(Project, theirs.project_id)).name == "web"
+        assert await count(tx, AgentSession) == 1
+
+
+async def test_the_organization_setting_ends_with_the_transaction(sessions: Sessions) -> None:
+    tenant = await make_tenant(sessions)
+
+    async with tenant_transaction(sessions, tenant.org_id) as tx:
+        assert await count(tx, Project) == 1
+    async with sessions.begin() as tx:
+        setting = await tx.scalar(text("select current_setting('app.org_id', true)"))
+        assert not setting
+        assert await count(tx, Project) == 0
+
+
+async def test_an_unknown_organization_sees_nothing(sessions: Sessions) -> None:
+    await make_tenant(sessions)
+
+    async with tenant_transaction(sessions, uuid4()) as tx:
+        for model in TENANT_MODELS:
+            assert await count(tx, model) == 0, model.__name__
+
+
+async def test_a_malformed_organization_id_is_an_error(sessions: Sessions) -> None:
+    with pytest.raises(DBAPIError, match="uuid"):
+        async with sessions.begin() as tx:
+            await tx.execute(text("select set_config('app.org_id', 'not-a-uuid', true)"))
+            await tx.execute(select(Project))
+
+
+async def test_people_are_shared_across_organizations(sessions: Sessions) -> None:
+    """Users are not tenant-owned (decision record 1); the API must filter them itself."""
+    mine, theirs = await make_tenant(sessions), await make_tenant(sessions)
+
+    async with tenant_transaction(sessions, mine.org_id) as tx:
+        assert await tx.get(User, theirs.user_id) is not None

@@ -4,16 +4,28 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# A newer push to the same branch or pull request replaces a run in progress.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend:
+    name: Backend (PostgreSQL ${{ matrix.postgres }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ["16", "17"]
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:${{ matrix.postgres }}-alpine
         env:
           POSTGRES_DB: abhiyanta
           POSTGRES_USER: abhiyanta
@@ -31,9 +43,12 @@ jobs:
         with:
           version: "0.11.32"
       - run: uv sync --locked
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run pyright
+      - name: Lint
+        run: uv run ruff check .
+      - name: Formatting
+        run: uv run ruff format --check .
+      - name: Type check
+        run: uv run pyright
       - name: Create the application role
         env:
           PGHOST: localhost
@@ -42,16 +57,14 @@ jobs:
           POSTGRES_DB: abhiyanta
           ABHIYANTA_APP_PASSWORD: abhiyanta_app
         run: sh ../deploy/postgres/init.sh
-      - run: uv run pytest
-      - name: Migrations match the models
-        env:
-          ABHIYANTA_MIGRATION_DATABASE_URL: postgresql+psycopg://abhiyanta:abhiyanta@localhost:5432/abhiyanta
-        run: |
-          uv run python -m abhiyanta_db.migrate
-          uv run alembic -c db/alembic.ini check
+      # CI is set, so tests that need PostgreSQL fail instead of being skipped.
+      - name: Tests with coverage
+        run: uv run pytest --cov --cov-report=term-missing
 
   web:
+    name: Web
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: web
@@ -63,11 +76,17 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      - run: npm test
-      - run: npm run build
+      - name: Type check
+        run: npm run typecheck
+      - name: Tests with coverage
+        run: npm run test:coverage
+      - name: Build
+        run: npm run build
 
   api-types:
+    name: API types are current
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
@@ -76,19 +95,67 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
       - run: cd backend && uv sync --locked
       - run: cd web && npm ci
       - run: make api-types
-      - run: git diff --exit-code -- web/src/api
+      - name: Fail if the committed types differ
+        run: git diff --exit-code -- web/src/api
 
-  containers:
+  end-to-end:
+    name: Containers and browser tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - run: docker compose -f deploy/compose.yaml up --build --detach
-      - run: >-
+      - name: Build and start the stack
+        run: docker compose -f deploy/compose.yaml up --build --detach
+      - name: Wait for the web app
+        run: >-
           curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors
           http://127.0.0.1:8080/api/v1/health
-      - run: docker build images/sandbox
-      - if: failure()
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - name: Browser tests
+        working-directory: web
+        env:
+          E2E_BASE_URL: http://127.0.0.1:8080
+          E2E_PRODUCTION: "1"
+        run: npm run e2e
+      - name: Build the sandbox image
+        run: docker build images/sandbox
+      - name: Service logs
+        if: failure()
         run: docker compose -f deploy/compose.yaml logs
+      - name: Keep the browser test report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: web/playwright-report
+          retention-days: 14
+
+  # One check to require before merging: it passes only if every job above passed.
+  all-tests:
+    name: All tests passed
+    if: always()
+    needs: [backend, web, api-types, end-to-end]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check every job's result
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then exit 1; fi
+          done

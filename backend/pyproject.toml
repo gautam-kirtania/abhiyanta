@@ -19,6 +19,7 @@ dev = [
     "pyright>=1.1.414",
     "pytest>=9.2",
     "pytest-asyncio>=1.5",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17",
 ]
 
@@ -57,7 +58,28 @@ include = ["adapters", "db", "drivers", "protocol", "runner", "server", "conftes
 exclude = ["**/__pycache__", "**/.venv"]
 
 [tool.pytest.ini_options]
-testpaths = ["adapters", "db", "protocol", "server"]
-addopts = ["--import-mode=importlib"]
+testpaths = ["adapters", "db", "drivers", "protocol", "runner", "server"]
+addopts = ["--import-mode=importlib", "--strict-markers", "-ra"]
+xfail_strict = true
+filterwarnings = ["error"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+
+[tool.coverage.run]
+branch = true
+# SQLAlchemy runs async database calls through greenlets.
+concurrency = ["thread", "greenlet"]
+source = [
+    "abhiyanta_adapters",
+    "abhiyanta_db",
+    "abhiyanta_drivers",
+    "abhiyanta_protocol",
+    "abhiyanta_runner",
+    "abhiyanta_server",
+]
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
+skip_covered = true
+exclude_also = ["if __name__ == .__main__.:"]

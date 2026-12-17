@@ -1,4 +1,4 @@
-.PHONY: up down db install migrate dev-api dev-web check api-types
+.PHONY: up down db install migrate dev-api dev-web check e2e api-types
 
 COMPOSE = docker compose -f deploy/compose.yaml
 # The owner of the local development database, used only to apply migrations.
@@ -26,9 +26,12 @@ dev-api:
 dev-web:
 	cd web && npm run dev
 
-check: ## Lint, type checks, tests and web build. Run `make db` first.
-	cd backend && uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest
-	cd web && npm test && npm run build
+check: ## Lint, type checks, tests with coverage, and web build. Run `make db` first.
+	cd backend && uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest --cov
+	cd web && npm run typecheck && npm run test:coverage && npm run build
+
+e2e: ## Browser tests against the stack started by `make up`
+	cd web && npx playwright install chromium && npm run e2e
 
 api-types: ## Regenerate the web app's types after changing an API model
 	cd backend && uv run python -m abhiyanta_server.openapi > ../web/src/api/openapi.json

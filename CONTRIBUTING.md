@@ -154,7 +154,7 @@ Then run:
 make install   # install Python and web dependencies
 make db        # start PostgreSQL in Docker
 make migrate   # create the tables
-make check     # run everything CI runs, except the container build
+make check     # run everything CI runs, except the container and browser tests
 ```
 
 If `make check` passes, your setup is ready. If it fails on a fresh clone, that's a bug
@@ -261,6 +261,19 @@ Commit messages:
 
 CI runs these checks, and `make check` runs them locally.
 
+**Tests**
+
+Every change in behaviour needs a test. CI runs all of these on every pull request, and a
+pull request can't be merged unless they pass:
+
+- Python tests on two PostgreSQL versions (16 and 17), with at least 95% code coverage
+- web tests, with at least 95% line coverage
+- browser tests against the full stack built from the Docker images
+- a check that the web app's API types match the server
+
+Tests that need PostgreSQL are skipped on your machine if it isn't running, but they
+always run in CI. Put a test next to the code it covers, in that package's `tests` folder.
+
 **Python** (in `backend/`)
 
 - Formatting and linting by Ruff: `uv run ruff format .` and `uv run ruff check .`
@@ -274,7 +287,9 @@ CI runs these checks, and `make check` runs them locally.
 **TypeScript** (in `web/`)
 
 - Strict TypeScript: `npm run typecheck`
-- Tests with Vitest: `npm test`
+- Tests with Vitest: `npm test`, or `npm run test:coverage` to check coverage
+- Browser tests with Playwright, in `web/e2e`: start the stack with `make up`, then run
+  `make e2e` in a second terminal
 - Never edit `web/src/api/schema.ts` or `web/src/api/openapi.json` by hand. See
   [Changing the API](#changing-the-api).
 

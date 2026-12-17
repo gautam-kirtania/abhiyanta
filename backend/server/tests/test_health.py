@@ -41,3 +41,13 @@ def test_ready_with_the_application_role(database: ScratchDatabase) -> None:
 def test_not_ready_with_a_superuser(database: ScratchDatabase) -> None:
     with TestClient(create_app(Settings(database_url=database.owner_url))) as client:
         assert client.get("/api/v1/health").json()["database"] == "unsafe_role"
+
+
+def test_health_answers_unknown_paths_with_404() -> None:
+    with TestClient(create_app()) as client:
+        assert client.get("/api/v1/nothing-here").status_code == 404
+
+
+def test_liveness_is_get_only() -> None:
+    with TestClient(create_app()) as client:
+        assert client.post("/healthz").status_code == 405
