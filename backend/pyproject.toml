@@ -1,0 +1,63 @@
+[project]
+name = "abhiyanta-backend"
+version = "0.1.0"
+license = "Apache-2.0"
+description = "Workspace root for the Abhiyanta backend packages"
+requires-python = ">=3.13"
+dependencies = [
+    "abhiyanta-adapters",
+    "abhiyanta-db",
+    "abhiyanta-drivers",
+    "abhiyanta-protocol",
+    "abhiyanta-runner",
+    "abhiyanta-server",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2",
+    "pyright>=1.1.414",
+    "pytest>=9.2",
+    "pytest-asyncio>=1.5",
+    "ruff>=0.17",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["adapters", "db", "drivers", "protocol", "runner", "server"]
+
+[tool.uv.sources]
+abhiyanta-adapters = { workspace = true }
+abhiyanta-db = { workspace = true }
+abhiyanta-drivers = { workspace = true }
+abhiyanta-protocol = { workspace = true }
+abhiyanta-runner = { workspace = true }
+abhiyanta-server = { workspace = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC", "S", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests use assert and fixed local-only passwords.
+"**/tests/**" = ["S101", "S105", "S106", "S608"]
+"conftest.py" = ["S105", "S608"]
+
+[tool.pyright]
+typeCheckingMode = "strict"
+pythonVersion = "3.13"
+venvPath = "."
+venv = ".venv"
+include = ["adapters", "db", "drivers", "protocol", "runner", "server", "conftest.py"]
+exclude = ["**/__pycache__", "**/.venv"]
+
+[tool.pytest.ini_options]
+testpaths = ["adapters", "db", "protocol", "server"]
+addopts = ["--import-mode=importlib"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

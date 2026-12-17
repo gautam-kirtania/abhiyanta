@@ -1,0 +1,64 @@
+# For a local trial and for development. Not for production: default passwords,
+# no TLS and no sandboxing of agent code yet.
+name: abhiyanta
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: abhiyanta
+      POSTGRES_USER: abhiyanta
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-abhiyanta}
+      ABHIYANTA_APP_PASSWORD: ${ABHIYANTA_APP_PASSWORD:-abhiyanta_app}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
+    healthcheck:
+      # -h makes this wait for the real server, not the temporary one used during setup.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U abhiyanta -d abhiyanta"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  migrate:
+    build: ../backend
+    command: ["python", "-m", "abhiyanta_db.migrate"]
+    environment:
+      ABHIYANTA_MIGRATION_DATABASE_URL: postgresql+psycopg://abhiyanta:${POSTGRES_PASSWORD:-abhiyanta}@postgres:5432/abhiyanta
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  server:
+    build: ../backend
+    environment:
+      ABHIYANTA_ROLE: all
+      ABHIYANTA_HOST: 0.0.0.0
+      ABHIYANTA_DATABASE_URL: postgresql+psycopg://abhiyanta_app:${ABHIYANTA_APP_PASSWORD:-abhiyanta_app}@postgres:5432/abhiyanta
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  web:
+    build: ../web
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+    depends_on:
+      server:
+        condition: service_healthy
+
+volumes:
+  postgres-data:

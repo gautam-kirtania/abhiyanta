@@ -1,0 +1,18 @@
+[project]
+name = "abhiyanta-runner"
+version = "0.1.0"
+license = "Apache-2.0"
+description = "Program that runs inside a sandbox"
+requires-python = ">=3.13"
+dependencies = [
+    "abhiyanta-adapters",
+    "abhiyanta-protocol",
+]
+
+[tool.uv.sources]
+abhiyanta-adapters = { workspace = true }
+abhiyanta-protocol = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"

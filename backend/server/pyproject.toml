@@ -1,0 +1,21 @@
+[project]
+name = "abhiyanta-server"
+version = "0.1.0"
+license = "Apache-2.0"
+description = "Control plane: API, worker and gateway roles"
+requires-python = ">=3.13"
+dependencies = [
+    "abhiyanta-db",
+    "abhiyanta-protocol",
+    "fastapi>=0.135",
+    "pydantic-settings>=2.16",
+    "uvicorn[standard]>=0.58",
+]
+
+[tool.uv.sources]
+abhiyanta-db = { workspace = true }
+abhiyanta-protocol = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"

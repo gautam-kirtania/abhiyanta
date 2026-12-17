@@ -1,0 +1,19 @@
+[project]
+name = "abhiyanta-db"
+version = "0.1.0"
+license = "Apache-2.0"
+description = "Database models and migrations"
+requires-python = ">=3.13"
+dependencies = [
+    "abhiyanta-protocol",
+    "alembic>=1.20",
+    "psycopg[binary]>=3.3",
+    "sqlalchemy[asyncio]>=2.1",
+]
+
+[tool.uv.sources]
+abhiyanta-protocol = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"

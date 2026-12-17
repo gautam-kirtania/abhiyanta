@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: abhiyanta
+          POSTGRES_USER: abhiyanta
+          POSTGRES_PASSWORD: abhiyanta
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U abhiyanta -d abhiyanta"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.11.32"
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pyright
+      - name: Create the application role
+        env:
+          PGHOST: localhost
+          PGPASSWORD: abhiyanta
+          POSTGRES_USER: abhiyanta
+          POSTGRES_DB: abhiyanta
+          ABHIYANTA_APP_PASSWORD: abhiyanta_app
+        run: sh ../deploy/postgres/init.sh
+      - run: uv run pytest
+      - name: Migrations match the models
+        env:
+          ABHIYANTA_MIGRATION_DATABASE_URL: postgresql+psycopg://abhiyanta:abhiyanta@localhost:5432/abhiyanta
+        run: |
+          uv run python -m abhiyanta_db.migrate
+          uv run alembic -c db/alembic.ini check
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  api-types:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.11.32"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: cd backend && uv sync --locked
+      - run: cd web && npm ci
+      - run: make api-types
+      - run: git diff --exit-code -- web/src/api
+
+  containers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose -f deploy/compose.yaml up --build --detach
+      - run: >-
+          curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors
+          http://127.0.0.1:8080/api/v1/health
+      - run: docker build images/sandbox
+      - if: failure()
+        run: docker compose -f deploy/compose.yaml logs

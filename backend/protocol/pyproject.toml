@@ -1,0 +1,13 @@
+[project]
+name = "abhiyanta-protocol"
+version = "0.1.0"
+license = "Apache-2.0"
+description = "Messages and states shared by the server and the runner"
+requires-python = ">=3.13"
+dependencies = [
+    "pydantic>=2.14",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
